@@ -27,6 +27,7 @@ class CreateUserRequest(BaseModel):
     @field_validator("name", "email", "role")
     @classmethod
     def validate_non_empty_string(cls, value: str) -> str:
+        """Trim and reject empty user string fields."""
         value = value.strip()
         if not value:
             raise ValueError(ValidationMessages.EMPTY_FIELD)
@@ -35,6 +36,7 @@ class CreateUserRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def validate_email(cls, value: str) -> str:
+        """Validate basic email shape for user creation."""
         if not Patterns.EMAIL.match(value):
             raise ValueError(ValidationMessages.INVALID_EMAIL)
         return value
@@ -48,6 +50,7 @@ class CreateTaskRequest(BaseModel):
     @field_validator("title", "status")
     @classmethod
     def validate_non_empty_string(cls, value: str) -> str:
+        """Trim and reject empty task string fields."""
         value = value.strip()
         if not value:
             raise ValueError(ValidationMessages.EMPTY_FIELD)
@@ -56,6 +59,7 @@ class CreateTaskRequest(BaseModel):
     @field_validator("status")
     @classmethod
     def validate_status(cls, value: str) -> str:
+        """Ensure new tasks use one of the supported statuses."""
         if value not in TaskStatuses.ALL:
             raise ValueError(ValidationMessages.INVALID_TASK_STATUS)
         return value
@@ -69,6 +73,7 @@ class UpdateTaskRequest(BaseModel):
     @field_validator("title", "status")
     @classmethod
     def validate_optional_non_empty_string(cls, value: Optional[str]) -> Optional[str]:
+        """Allow omitted fields while rejecting empty provided strings."""
         if value is None:
             return value
         value = value.strip()
@@ -79,6 +84,7 @@ class UpdateTaskRequest(BaseModel):
     @field_validator("status")
     @classmethod
     def validate_optional_status(cls, value: Optional[str]) -> Optional[str]:
+        """Validate task status when it is included in an update."""
         if value is not None and value not in TaskStatuses.ALL:
             raise ValueError(ValidationMessages.INVALID_TASK_STATUS)
         return value

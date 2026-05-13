@@ -12,6 +12,7 @@ logger = logging.getLogger("python_backend")
 
 
 async def request_logging_middleware(request: Request, call_next):
+    """Log method, path, status, and duration for every HTTP request."""
     start_time = time.perf_counter()
     try:
         response = await call_next(request)

@@ -13,4 +13,5 @@ router = APIRouter()
 async def get_stats(
     service: TaskUserService = Depends(get_task_user_service),
 ) -> StatsResponse:
+    """Return aggregate user and task counts for the dashboard."""
     return service.get_stats()

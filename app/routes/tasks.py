@@ -16,6 +16,7 @@ async def get_tasks(
     userId: str = "",  # noqa: N803
     service: TaskUserService = Depends(get_task_user_service),
 ) -> TasksResponse:
+    """Return tasks, optionally filtered by status or assigned user."""
     tasks = service.get_tasks(status=status, user_id=userId)
     return TasksResponse(tasks=tasks, count=len(tasks))
 
@@ -25,6 +26,7 @@ async def create_task(
     request: CreateTaskRequest,
     service: TaskUserService = Depends(get_task_user_service),
 ) -> Task:
+    """Create a task and translate invalid user references to 400 responses."""
     try:
         return service.create_task(request)
     except UserNotFoundError as exc:
@@ -37,6 +39,7 @@ async def update_task(
     request: UpdateTaskRequest,
     service: TaskUserService = Depends(get_task_user_service),
 ) -> Task:
+    """Partially update a task or return the appropriate error response."""
     try:
         task = service.update_task(task_id, request)
     except UserNotFoundError as exc:

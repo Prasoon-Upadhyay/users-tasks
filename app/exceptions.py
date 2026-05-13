@@ -12,6 +12,7 @@ logger = logging.getLogger("python_backend")
 async def validation_exception_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
+    """Return assessment-friendly 400 responses for Pydantic validation errors."""
     logger.info(
         "validation_error method=%s path=%s errors=%s",
         request.method,

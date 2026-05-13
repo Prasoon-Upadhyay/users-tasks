@@ -23,10 +23,13 @@ from app.schemas import (
 
 
 class TaskUserService:
+    """Database-backed operations for users, tasks, and aggregate stats."""
+
     def __init__(self, connection: psycopg.Connection) -> None:
         self.connection = connection
 
     def get_users(self) -> list[User]:
+        """Return all users ordered by ID for stable API responses."""
         with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.LIST_USERS):
             with self.connection.cursor() as cursor:
                 cursor.execute(
@@ -35,6 +38,7 @@ class TaskUserService:
                 return [self._user_to_schema(row) for row in cursor.fetchall()]
 
     def get_user_by_id(self, user_id: int) -> Optional[User]:
+        """Return one user by ID, or None when the row does not exist."""
         with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.GET_USER_BY_ID):
             with self.connection.cursor() as cursor:
                 cursor.execute(
@@ -47,6 +51,7 @@ class TaskUserService:
                 return self._user_to_schema(row)
 
     def create_user(self, request: CreateUserRequest) -> User:
+        """Insert a new user and return the created row."""
         with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.CREATE_USER):
             with self.connection.cursor() as cursor:
                 cursor.execute(
@@ -62,6 +67,7 @@ class TaskUserService:
                 return self._user_to_schema(row)
 
     def get_tasks(self, status: str = "", user_id: str = "") -> list[Task]:
+        """Return tasks filtered by status and/or user ID when provided."""
         with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.LIST_TASKS):
             where_clauses = []
             params: list[object] = []
@@ -88,6 +94,7 @@ class TaskUserService:
                 return [self._task_to_schema(row) for row in cursor.fetchall()]
 
     def create_task(self, request: CreateTaskRequest) -> Task:
+        """Create a task only when its assigned user exists."""
         with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.CREATE_TASK):
             self._ensure_user_exists(request.userId)
             with self.connection.cursor() as cursor:
@@ -104,6 +111,7 @@ class TaskUserService:
                 return self._task_to_schema(row)
 
     def update_task(self, task_id: int, request: UpdateTaskRequest) -> Optional[Task]:
+        """Partially update a task and preserve fields omitted by the client."""
         with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.UPDATE_TASK):
             with self.connection.cursor() as cursor:
                 cursor.execute(
@@ -137,6 +145,7 @@ class TaskUserService:
                 return self._task_to_schema(row)
 
     def get_stats(self) -> StatsResponse:
+        """Build dashboard counts directly from the current database state."""
         with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.GET_STATS):
             with self.connection.cursor() as cursor:
                 cursor.execute("SELECT COUNT(*) AS count FROM users")
@@ -166,6 +175,7 @@ class TaskUserService:
             )
 
     def _ensure_user_exists(self, user_id: int) -> None:
+        """Raise a domain error when a task references a missing user."""
         with self.connection.cursor() as cursor:
             cursor.execute("SELECT 1 FROM users WHERE id = %s", (user_id,))
             if cursor.fetchone() is None:
@@ -173,6 +183,7 @@ class TaskUserService:
 
     @staticmethod
     def _user_to_schema(row: dict) -> User:
+        """Convert a database user row into the API schema."""
         return User(
             id=row["id"],
             name=row["name"],
@@ -182,6 +193,7 @@ class TaskUserService:
 
     @staticmethod
     def _task_to_schema(row: dict) -> Task:
+        """Convert a database task row into the API schema."""
         return Task(
             id=row["id"],
             title=row["title"],

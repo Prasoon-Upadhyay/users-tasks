@@ -12,6 +12,7 @@ _lock = threading.Lock()
 
 
 async def rate_limit_middleware(request: Request, call_next):
+    """Apply a small in-memory per-IP fixed-window request limit."""
     client_ip = request.client.host if request.client else "unknown"
     now = time.time()
 
@@ -35,5 +36,6 @@ async def rate_limit_middleware(request: Request, call_next):
 
 
 def clear_rate_limit_state() -> None:
+    """Clear limiter state between tests or manual local checks."""
     with _lock:
         requests_map.clear()

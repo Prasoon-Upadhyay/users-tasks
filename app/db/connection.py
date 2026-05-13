@@ -9,6 +9,7 @@ from app.literals import DomainMessages
 
 
 def get_connection() -> Generator[psycopg.Connection, None, None]:
+    """Yield a request-scoped Postgres connection and close it after the request."""
     try:
         connection = psycopg.connect(get_database_url(), row_factory=dict_row)
     except psycopg.OperationalError as exc:

@@ -23,14 +23,17 @@ class TimedService:
         self._end = None
 
     def start(self):
+        """Start timing this service span and register it for the response."""
         self._start = time.time_ns()
         add_service(self)
 
     def end(self):
+        """Stop timing this service span."""
         self._end = time.time_ns()
 
     @property
     def duration(self):
+        """Return elapsed time in milliseconds."""
         if self._start is not None:
             with contextlib.suppress(ZeroDivisionError):
                 return int(((self._end or time.time_ns()) - self._start) / 1_000_000)
@@ -41,15 +44,18 @@ class TimedService:
 
 
 def add_service(service: "TimedService"):
+    """Add a timing span to the current request-local collection."""
     services = get_services()
     services.append(service)
 
 
 def get_services() -> list["TimedService"]:
+    """Return timing spans collected for the current request thread."""
     return _thread_local.__dict__.setdefault("services", [])
 
 
 def discard_all_services():
+    """Clear timing spans after the response header is generated."""
     _thread_local.__dict__["services"] = []
 
 
@@ -74,6 +80,7 @@ def timed_wrapper(name: str, description: str = ""):
 
     def wrapper(function):
         def func(*args, **kwargs):
+            """Run the wrapped function inside a timing span."""
             service = TimedService(name, description)
             service.start()
 
@@ -88,7 +95,10 @@ def timed_wrapper(name: str, description: str = ""):
 
 
 class ServerTiming:
+    """Attach collected timing spans to the outgoing Server-Timing header."""
+
     def process_response(self, request, response):
+        """Aggregate collected spans and write the Server-Timing header."""
         services_dict = {}
         total_time = 0
 
@@ -127,6 +137,7 @@ class ServerTiming:
 
 
 async def server_timing_middleware(request: Request, call_next):
+    """Measure total request time and publish collected spans on the response."""
     discard_all_services()
     with timed(
         ServerTimingLiterals.TOTAL,

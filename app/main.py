@@ -13,6 +13,7 @@ from app.routes import router
 
 
 def create_app() -> FastAPI:
+    """Create and configure the FastAPI application instance."""
     application = FastAPI(title=AppMetadata.TITLE)
 
     application.add_middleware(
