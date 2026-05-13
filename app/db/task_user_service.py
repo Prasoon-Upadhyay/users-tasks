@@ -52,19 +52,23 @@ class TaskUserService:
 
     def create_user(self, request: CreateUserRequest) -> User:
         """Insert a new user and return the created row."""
-        with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.CREATE_USER):
-            with self.connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    INSERT INTO users (name, email, role)
-                    VALUES (%s, %s, %s)
-                    RETURNING id, name, email, role
-                    """,
-                    (request.name, request.email, request.role),
-                )
-                row = cursor.fetchone()
+        try:
+            with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.CREATE_USER):
+                with self.connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        INSERT INTO users (name, email, role)
+                        VALUES (%s, %s, %s)
+                        RETURNING id, name, email, role
+                        """,
+                        (request.name, request.email, request.role),
+                    )
+                    row = cursor.fetchone()
                 self.connection.commit()
                 return self._user_to_schema(row)
+        except Exception:
+            self.connection.rollback()
+            raise
 
     def get_tasks(self, status: str = "", user_id: str = "") -> list[Task]:
         """Return tasks filtered by status and/or user ID when provided."""
@@ -95,54 +99,62 @@ class TaskUserService:
 
     def create_task(self, request: CreateTaskRequest) -> Task:
         """Create a task only when its assigned user exists."""
-        with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.CREATE_TASK):
-            self._ensure_user_exists(request.userId)
-            with self.connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    INSERT INTO tasks (title, status, user_id)
-                    VALUES (%s, %s, %s)
-                    RETURNING id, title, status, user_id
-                    """,
-                    (request.title, request.status, request.userId),
-                )
-                row = cursor.fetchone()
+        try:
+            with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.CREATE_TASK):
+                self._ensure_user_exists(request.userId)
+                with self.connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        INSERT INTO tasks (title, status, user_id)
+                        VALUES (%s, %s, %s)
+                        RETURNING id, title, status, user_id
+                        """,
+                        (request.title, request.status, request.userId),
+                    )
+                    row = cursor.fetchone()
                 self.connection.commit()
                 return self._task_to_schema(row)
+        except Exception:
+            self.connection.rollback()
+            raise
 
     def update_task(self, task_id: int, request: UpdateTaskRequest) -> Optional[Task]:
         """Partially update a task and preserve fields omitted by the client."""
-        with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.UPDATE_TASK):
-            with self.connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT id, title, status, user_id FROM tasks WHERE id = %s",
-                    (task_id,),
-                )
-                current_task = cursor.fetchone()
-                if current_task is None:
-                    return None
+        try:
+            with timed(ServiceDescriptors.DB, ServiceTimingDescriptions.UPDATE_TASK):
+                with self.connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT id, title, status, user_id FROM tasks WHERE id = %s",
+                        (task_id,),
+                    )
+                    current_task = cursor.fetchone()
+                    if current_task is None:
+                        return None
 
-            updates = request.model_dump(exclude_unset=True)
-            if "userId" in updates:
-                self._ensure_user_exists(updates["userId"])
+                updates = request.model_dump(exclude_unset=True)
+                if "userId" in updates:
+                    self._ensure_user_exists(updates["userId"])
 
-            title = updates.get("title", current_task["title"])
-            task_status = updates.get("status", current_task["status"])
-            user_id = updates.get("userId", current_task["user_id"])
+                title = updates.get("title", current_task["title"])
+                task_status = updates.get("status", current_task["status"])
+                user_id = updates.get("userId", current_task["user_id"])
 
-            with self.connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    UPDATE tasks
-                    SET title = %s, status = %s, user_id = %s
-                    WHERE id = %s
-                    RETURNING id, title, status, user_id
-                    """,
-                    (title, task_status, user_id, task_id),
-                )
-                row = cursor.fetchone()
+                with self.connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        UPDATE tasks
+                        SET title = %s, status = %s, user_id = %s
+                        WHERE id = %s
+                        RETURNING id, title, status, user_id
+                        """,
+                        (title, task_status, user_id, task_id),
+                    )
+                    row = cursor.fetchone()
                 self.connection.commit()
                 return self._task_to_schema(row)
+        except Exception:
+            self.connection.rollback()
+            raise
 
     def get_stats(self) -> StatsResponse:
         """Build dashboard counts directly from the current database state."""
